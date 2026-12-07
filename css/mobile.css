@@ -569,12 +569,13 @@ body.desktop-preview-mode .device-screen {
     gap: 6px;
 }
 
+.day-card.is-today-card .day-card-title .today-badge-pill,
 .today-badge-pill {
     background: linear-gradient(135deg, #EF4444 0%, #DC2626 100%);
-    color: #fff;
+    color: #FDE047 !important;
     font-size: 10px;
     font-weight: 800;
-    padding: 2.5px 7px;
+    padding: 2.5px 8px;
     border-radius: 999px;
     text-transform: uppercase;
     letter-spacing: 0.4px;
@@ -589,7 +590,8 @@ body.desktop-preview-mode .device-screen {
     width: 5px;
     height: 5px;
     border-radius: 50%;
-    background-color: #FFFFFF;
+    background-color: #FDE047;
+    box-shadow: 0 0 5px #FEF08A;
     display: inline-block;
     animation: blinkMobileDot 1s ease-in-out infinite;
 }
@@ -598,18 +600,18 @@ body.desktop-preview-mode .device-screen {
     0%, 100% {
         opacity: 1;
         transform: scale(1);
-        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75);
+        box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.85);
     }
     50% {
-        opacity: 0.82;
+        opacity: 0.86;
         transform: scale(1.06);
-        box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
+        box-shadow: 0 0 0 6px rgba(250, 204, 21, 0);
     }
 }
 
 @keyframes blinkMobileDot {
     0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.2; transform: scale(0.75); }
+    50% { opacity: 0.25; transform: scale(0.75); }
 }
 
 .day-card-item-count {
