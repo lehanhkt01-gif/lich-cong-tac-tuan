@@ -1079,33 +1079,49 @@ body {
     color: #FFFFFF !important;
 }
 
-/* Huy hiệu [HÔM NAY] trên thanh tiêu đề ngày hiện hành */
+/* Huy hiệu [HÔM NAY] trên thanh tiêu đề ngày hiện hành - Hiệu ứng LIVE nhấp nháy */
 .badge-today-pill {
     background: linear-gradient(135deg, #EF4444 0%, #DC2626 100%);
     color: #FFFFFF !important;
     font-size: 11px;
     font-weight: 800;
-    padding: 2.5px 8.5px;
+    padding: 2.5px 9px;
     border-radius: 999px;
     margin-left: 8px;
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 5px;
     letter-spacing: 0.5px;
-    box-shadow: 0 1px 3px rgba(220, 38, 38, 0.3);
     vertical-align: middle;
-    animation: pulseTodayGlow 2.5s infinite;
+    animation: pulseTodayGlow 1.2s ease-in-out infinite !important;
+}
+
+.badge-today-pill::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: #FFFFFF;
+    display: inline-block;
+    animation: blinkLiveDot 1s ease-in-out infinite;
 }
 
 @keyframes pulseTodayGlow {
     0%, 100% {
-        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75);
         transform: scale(1);
+        opacity: 1;
     }
     50% {
-        box-shadow: 0 0 0 4px rgba(239, 68, 68, 0);
-        transform: scale(1.02);
+        box-shadow: 0 0 0 7px rgba(239, 68, 68, 0);
+        transform: scale(1.06);
+        opacity: 0.82;
     }
+}
+
+@keyframes blinkLiveDot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.2; transform: scale(0.75); }
 }
 
 /* Regular Row Items */

@@ -492,7 +492,7 @@ const App = {
                     <td colspan="8" class="day-divider-content" ${todayContentStyle}>
                         <span class="day-name" ${todayNameStyle}>${dayName}</span>
                         ${dateStr ? `<span class="day-date" ${todayDateStyle}>(${dateStr})</span>` : ''}
-                        ${isToday ? `<span class="badge-today-pill" style="background: linear-gradient(135deg, #EF4444 0%, #DC2626 100%); color: #FFFFFF !important; font-size: 11px; font-weight: 800; padding: 2.5px 8.5px; border-radius: 999px; margin-left: 8px; display: inline-flex; align-items: center; letter-spacing: 0.5px; vertical-align: middle; box-shadow: 0 1px 3px rgba(220, 38, 38, 0.3);">HÔM NAY</span>` : ''}
+                        ${isToday ? `<span class="badge-today-pill" style="background: linear-gradient(135deg, #EF4444 0%, #DC2626 100%); color: #FFFFFF !important; font-size: 11px; font-weight: 800; padding: 2.5px 9px; border-radius: 999px; margin-left: 8px; display: inline-flex; align-items: center; gap: 5px; letter-spacing: 0.5px; vertical-align: middle;">HÔM NAY</span>` : ''}
                         <span class="day-item-count" ${todayCountStyle}>${dayItems.length} cuộc họp/công việc</span>
                         ${canEdit ? `<button onclick="App.openEditItemModal(null, '${dayName}')" class="btn-action-icon" style="margin-left: 10px; width: auto; padding: 2px 8px; font-size: 11.5px; font-weight: bold;" title="Thêm việc cho ngày này">+ Thêm việc</button>` : ''}
                     </td>

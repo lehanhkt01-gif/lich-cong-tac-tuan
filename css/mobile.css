@@ -570,20 +570,46 @@ body.desktop-preview-mode .device-screen {
 }
 
 .today-badge-pill {
-    background: #ef4444;
+    background: linear-gradient(135deg, #EF4444 0%, #DC2626 100%);
     color: #fff;
     font-size: 10px;
-    font-weight: 700;
-    padding: 2px 6px;
+    font-weight: 800;
+    padding: 2.5px 7px;
     border-radius: 999px;
     text-transform: uppercase;
-    letter-spacing: 0.3px;
-    animation: pulseGlow 2s infinite;
+    letter-spacing: 0.4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    animation: pulseGlow 1.2s ease-in-out infinite;
+}
+
+.today-badge-pill::before {
+    content: "";
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background-color: #FFFFFF;
+    display: inline-block;
+    animation: blinkMobileDot 1s ease-in-out infinite;
 }
 
 @keyframes pulseGlow {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.8; }
+    0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75);
+    }
+    50% {
+        opacity: 0.82;
+        transform: scale(1.06);
+        box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
+    }
+}
+
+@keyframes blinkMobileDot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.2; transform: scale(0.75); }
 }
 
 .day-card-item-count {
