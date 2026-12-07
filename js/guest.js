@@ -11,6 +11,7 @@ const GuestApp = {
     searchQuery: "",
     activeTab: "schedule",
     currentSchedule: null,
+    _shouldScrollToToday: true,
 
     init() {
         const currentInfo = StorageService.getCurrentWeekInfo(new Date());
@@ -436,6 +437,27 @@ const GuestApp = {
         }
 
         tbody.innerHTML = html;
+
+        if (this._shouldScrollToToday && !this.searchQuery) {
+            if (this.scrollToToday()) {
+                this._shouldScrollToToday = false;
+            }
+        }
+    },
+
+    scrollToToday(smooth = true) {
+        const todayEl = document.querySelector(".day-divider-row.is-today-divider");
+        if (!todayEl) return false;
+        requestAnimationFrame(() => {
+            setTimeout(() => {
+                todayEl.scrollIntoView({
+                    behavior: smooth ? "smooth" : "auto",
+                    block: "center",
+                    inline: "nearest"
+                });
+            }, 120);
+        });
+        return true;
     },
 
     clearSearch() {
@@ -452,6 +474,7 @@ const GuestApp = {
             e.preventDefault();
         }
         try {
+            this._shouldScrollToToday = true;
             // 1. Xóa tìm kiếm
             this.clearSearch();
 

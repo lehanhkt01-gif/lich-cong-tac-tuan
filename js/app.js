@@ -12,6 +12,7 @@ const App = {
     currentSchedule: null,
     editingItemId: null,
     pendingAction: null,
+    _shouldScrollToToday: true,
 
     // AI Extractor State
     aiSelectedFile: null,
@@ -577,6 +578,27 @@ const App = {
         }
 
         tbody.innerHTML = html;
+
+        if (this._shouldScrollToToday && !this.searchQuery) {
+            if (this.scrollToToday()) {
+                this._shouldScrollToToday = false;
+            }
+        }
+    },
+
+    scrollToToday(smooth = true) {
+        const todayEl = document.querySelector(".day-divider-row.is-today-divider");
+        if (!todayEl) return false;
+        requestAnimationFrame(() => {
+            setTimeout(() => {
+                todayEl.scrollIntoView({
+                    behavior: smooth ? "smooth" : "auto",
+                    block: "center",
+                    inline: "nearest"
+                });
+            }, 120);
+        });
+        return true;
     },
 
     clearSearch() {
@@ -593,6 +615,7 @@ const App = {
             e.preventDefault();
         }
         try {
+            this._shouldScrollToToday = true;
             // 1. Xóa từ khóa tìm kiếm
             this.clearSearch();
 
@@ -1616,6 +1639,27 @@ const App = {
         });
 
         tbody.innerHTML = html;
+
+        if (this._shouldScrollToToday && !this.searchQuery) {
+            if (this.scrollToToday()) {
+                this._shouldScrollToToday = false;
+            }
+        }
+    },
+
+    scrollToToday(smooth = true) {
+        const todayEl = document.querySelector(".day-divider-row.is-today-divider");
+        if (!todayEl) return false;
+        requestAnimationFrame(() => {
+            setTimeout(() => {
+                todayEl.scrollIntoView({
+                    behavior: smooth ? "smooth" : "auto",
+                    block: "center",
+                    inline: "nearest"
+                });
+            }, 120);
+        });
+        return true;
     },
 
     openAddCadreModal() {

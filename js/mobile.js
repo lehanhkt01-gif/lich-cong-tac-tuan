@@ -14,6 +14,7 @@ const MobileApp = {
     selectedDayFilter: 'all',
     currentUser: null,
     isFrameMode: true,
+    _shouldScrollToToday: true,
 
     // Khởi tạo ứng dụng di động
     init() {
@@ -277,6 +278,26 @@ const MobileApp = {
         });
 
         container.innerHTML = html;
+
+        if (this._shouldScrollToToday && !this.searchQuery && this.selectedDayFilter === "all") {
+            if (this.scrollToToday()) {
+                this._shouldScrollToToday = false;
+            }
+        }
+    },
+
+    scrollToToday(smooth = true) {
+        const todayCard = document.querySelector(".day-card.is-today-card");
+        if (!todayCard) return false;
+        requestAnimationFrame(() => {
+            setTimeout(() => {
+                todayCard.scrollIntoView({
+                    behavior: smooth ? "smooth" : "auto",
+                    block: "center"
+                });
+            }, 120);
+        });
+        return true;
     },
 
     filterByDay(dayKey) {
@@ -456,6 +477,26 @@ const MobileApp = {
         });
 
         container.innerHTML = html;
+
+        if (this._shouldScrollToToday && !this.searchQuery && this.selectedDayFilter === "all") {
+            if (this.scrollToToday()) {
+                this._shouldScrollToToday = false;
+            }
+        }
+    },
+
+    scrollToToday(smooth = true) {
+        const todayCard = document.querySelector(".day-card.is-today-card");
+        if (!todayCard) return false;
+        requestAnimationFrame(() => {
+            setTimeout(() => {
+                todayCard.scrollIntoView({
+                    behavior: smooth ? "smooth" : "auto",
+                    block: "center"
+                });
+            }, 120);
+        });
+        return true;
     },
 
     formatSessionAndTime(timeStr, dayOfWeek) {
