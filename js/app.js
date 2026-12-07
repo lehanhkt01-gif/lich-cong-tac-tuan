@@ -479,11 +479,11 @@ const App = {
             let isToday = this.checkIsToday(fullDateIso, dayName, s ? s.startDate : null, dateStr);
 
             // Thuộc tính style cho ngày hôm nay (Bảo đảm áp dụng 100% kể cả khi CSS bị cache trình duyệt)
-            const todayRowStyle = isToday ? `style="background: linear-gradient(90deg, #FEF08A 0%, #FEF9C3 40%, #FFFDF0 100%) !important; border-top: 2px solid #F59E0B !important; border-bottom: 2px solid #FCD34D !important;"` : '';
-            const todayContentStyle = isToday ? `style="background: transparent !important; color: #78350F !important;"` : '';
-            const todayNameStyle = isToday ? `style="color: #854D0E !important; font-weight: 900 !important;"` : '';
-            const todayDateStyle = isToday ? `style="color: #92400E !important; font-weight: 800 !important;"` : '';
-            const todayCountStyle = isToday ? `style="background-color: #D97706 !important; color: #FFFFFF !important;"` : '';
+            const todayRowStyle = isToday ? `style="background: linear-gradient(90deg, #BBF7D0 0%, #DCFCE7 40%, #F0FDF4 100%) !important; border-top: 2px solid #16A34A !important; border-bottom: 2px solid #4ADE80 !important;"` : '';
+            const todayContentStyle = isToday ? `style="background: transparent !important; color: #14532D !important;"` : '';
+            const todayNameStyle = isToday ? `style="color: #14532D !important; font-weight: 900 !important;"` : '';
+            const todayDateStyle = isToday ? `style="color: #166534 !important; font-weight: 800 !important;"` : '';
+            const todayCountStyle = isToday ? `style="background-color: #15803D !important; color: #FFFFFF !important;"` : '';
 
             // Header phân cách từng ngày (Tô vàng nền ngày hiện hành)
             html += `
@@ -501,7 +501,7 @@ const App = {
             if (dayItems.length === 0) {
                 html += `
                     <tr class="item-row ${isToday ? 'is-today-item' : ''}">
-                        <td colspan="8" style="text-align: center; color: ${isToday ? '#854D0E' : '#94A3B8'}; font-style: italic; padding: 10px; ${isToday ? 'background-color: #FEFCE8;' : ''}">
+                        <td colspan="8" style="text-align: center; color: ${isToday ? '#166534' : '#94A3B8'}; font-style: italic; padding: 10px; ${isToday ? 'background-color: #F0FDF4;' : ''}">
                             (Không có lịch công tác)
                         </td>
                     </tr>
@@ -515,8 +515,8 @@ const App = {
                         </button>
                     ` : `<span class="no-attachment-tag">—</span>`;
 
-                    const todayColStyle = isToday ? `style="background-color: #FEF9C3 !important; border-right: 1px solid #FDE047 !important; border-left: 3px solid #EAB308 !important;"` : '';
-                    const todayPillStyle = isToday ? `style="background-color: #FEF08A !important; color: #78350F !important; border: 1.5px solid #EAB308 !important; font-weight: 900 !important;"` : '';
+                    const todayColStyle = isToday ? `style="background-color: #DCFCE7 !important; border-right: 1px solid #86EFAC !important; border-left: 3px solid #16A34A !important;"` : '';
+                    const todayPillStyle = isToday ? `style="background-color: #BBF7D0 !important; color: #14532D !important; border: 1.5px solid #16A34A !important; font-weight: 900 !important;"` : '';
 
                     html += `
                         <tr class="item-row ${isToday ? 'is-today-item' : ''}" data-item-id="${item.id}" ondblclick="App.openEditItemModal('${item.id}')" title="Nhấp đúp chuột để chỉnh sửa nhanh mục công tác này">

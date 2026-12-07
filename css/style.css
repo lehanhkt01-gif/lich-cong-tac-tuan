@@ -1051,31 +1051,31 @@ body {
    Tô vàng nền của thứ, ngày & cột đầu tiên (giờ) của ngày hiện hành
    ========================================================================== */
 
-/* 1. Thanh phân cách ngày hiện hành (Thứ, Ngày) - Nền vàng nổi bật */
+/* 1. Thanh phân cách ngày hiện hành (Thứ, Ngày) - Nền xanh lá cây nổi bật */
 .day-divider-row.is-today-divider {
-    background: linear-gradient(90deg, #FEF08A 0%, #FEF9C3 40%, #FFFDF0 100%) !important;
-    border-top: 2px solid #F59E0B !important;
-    border-bottom: 2px solid #FCD34D !important;
-    box-shadow: 0 1px 3px rgba(245, 158, 11, 0.15);
+    background: linear-gradient(90deg, #BBF7D0 0%, #DCFCE7 40%, #F0FDF4 100%) !important;
+    border-top: 2px solid #16A34A !important;
+    border-bottom: 2px solid #4ADE80 !important;
+    box-shadow: 0 1px 3px rgba(22, 163, 74, 0.15);
 }
 
 .day-divider-row.is-today-divider .day-divider-content {
-    color: #78350F !important;
+    color: #14532D !important;
 }
 
 .day-divider-row.is-today-divider .day-name {
-    color: #854D0E !important;
+    color: #14532D !important;
     font-weight: 900 !important;
     letter-spacing: 0.3px;
 }
 
 .day-divider-row.is-today-divider .day-date {
-    color: #92400E !important;
+    color: #166534 !important;
     font-weight: 800 !important;
 }
 
 .day-divider-row.is-today-divider .day-item-count {
-    background-color: #D97706 !important;
+    background-color: #15803D !important;
     color: #FFFFFF !important;
 }
 
@@ -1153,28 +1153,28 @@ body {
     font-size: 12.5px;
 }
 
-/* 2. Cột đầu tiên (giờ) của ngày hiện hành - Tô vàng nền */
+/* 2. Cột đầu tiên (giờ) của ngày hiện hành - Tô xanh lá cây nền */
 .item-row.is-today-item .col-time-cell,
 .col-time-cell.is-today-time {
-    background-color: #FEF9C3 !important;
-    border-right: 1px solid #FDE047 !important;
-    border-left: 3px solid #EAB308 !important;
+    background-color: #DCFCE7 !important;
+    border-right: 1px solid #86EFAC !important;
+    border-left: 3px solid #16A34A !important;
     transition: background-color 0.15s ease;
 }
 
 .item-row.is-today-item:hover .col-time-cell,
 .item-row.is-today-item:hover .col-time-cell.is-today-time {
-    background-color: #FEF08A !important;
+    background-color: #BBF7D0 !important;
 }
 
-/* Pill hiển thị giờ của ngày hiện hành - Nền vàng đậm đà sắc nét */
+/* Pill hiển thị giờ của ngày hiện hành - Nền xanh lá cây đậm đà sắc nét */
 .item-row.is-today-item .time-pill,
 .time-pill.is-today-pill {
-    background-color: #FEF08A !important;
-    color: #78350F !important;
-    border: 1.5px solid #EAB308 !important;
+    background-color: #BBF7D0 !important;
+    color: #14532D !important;
+    border: 1.5px solid #16A34A !important;
     font-weight: 900 !important;
-    box-shadow: 0 1px 2px rgba(202, 138, 4, 0.25);
+    box-shadow: 0 1px 2px rgba(22, 163, 74, 0.25);
 }
 
 /* Khối Badges */
@@ -2164,8 +2164,8 @@ body {
     }
 
     .day-divider-row.is-today-divider {
-        border: 1.5px solid #F59E0B !important;
-        background: linear-gradient(90deg, #FEF08A 0%, #FEF9C3 100%) !important;
+        border: 1.5px solid #16A34A !important;
+        background: linear-gradient(90deg, #BBF7D0 0%, #DCFCE7 100%) !important;
     }
 
     .day-divider-content {
