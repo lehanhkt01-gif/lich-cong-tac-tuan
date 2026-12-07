@@ -657,11 +657,11 @@ body.desktop-preview-mode .device-screen {
     font-weight: 600;
 }
 
-/* Line 2: Work Content Title (Màu đỏ nổi bật theo yêu cầu) */
+/* Line 2: Work Content Title */
 .item-content-title {
     font-size: 14.5px;
     font-weight: 700;
-    color: #dc2626;
+    color: #0F172A;
     line-height: 1.35;
     margin-bottom: 6px;
 }
@@ -1278,7 +1278,7 @@ body.desktop-preview-mode .mobile-fab-add {
 .detail-row-value.strong-content {
     font-size: 15px;
     font-weight: 700;
-    color: #dc2626;
+    color: #0F172A;
 }
 
 .detail-actions-bar {
