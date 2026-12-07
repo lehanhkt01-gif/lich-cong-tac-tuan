@@ -4,6 +4,19 @@
 
 ---
 
+## 📅 PHIÊN LÀM VIỆC NGÀY 2026-12-07
+
+### 🔹 Phiên 20 (09:25 - 09:55) | Nâng Cấp Tối Ưu Bóc Tách Lịch AI Miễn Phí (Chuẩn Khóa AQ.Ab8... & Dự Phòng Cục Bộ)
+- **Mục tiêu:** Khắc phục lỗi `The bound service account is deleted or disabled`, tối ưu gọi Google Gemini API miễn phí chuẩn khóa mới `AQ.Ab8...`, mở rộng model dự phòng ổn định và bổ sung bộ bóc tách cục bộ miễn phí 100%.
+- **Giải pháp kỹ thuật đã triển khai:**
+  1. **Tối ưu xác thực chuẩn `AQ.Ab8...` (`buildAuthHeaders`):** Truyền API Key qua header `x-goog-api-key` trên cả `ListModels` và `generateContent`, không lặp lại key trên URL query string.
+  2. **Tự động thích ứng Model sống (`buildCandidateModels`, `normalizeModelId`):** Mở khóa `gemini-2.5-flash` và `gemini-2.5-flash-lite` trong pipeline dự phòng cùng `gemini-3.5-flash` / `3.5-flash-lite` / `3.1-flash-lite` / `3.6-flash`, tự động bổ sung các model `flash` đang hoạt động từ Google API.
+  3. **Bắt sớm lỗi Service Account & Auth (`classifyApiError`):** Nhận diện ngay lỗi `bound service account is deleted or disabled` / `API_KEY_INVALID` để dừng vòng lặp sớm, hướng dẫn người dùng cập nhật khóa mới tại Google AI Studio và mở nhanh mục Cài đặt.
+  4. **Bộ bóc tách cục bộ dự phòng (`localExtractFromTableText`):** Tự động phân tích bảng biểu `.docx` hoặc văn bản dán khi API quá tải/hết lượt hoặc chưa cấu hình key.
+  5. **Cập nhật UI & Cache-buster:** Bổ sung `gemini-2.5-flash` và `gemini-2.5-flash-lite` vào `index.html`, tăng version lên `?v=20261207_01`.
+- **Tệp chỉnh sửa:** `js/ai-extractor.js`, `js/app.js`, `index.html`, `SESSION_STATE.md`, `WORK_LOG.md`.
+- **Kết quả:** Kiểm tra cú pháp `node --check` và unit test logic (`buildCandidateModels`, `classifyApiError`, `localExtractFromTableText`) đạt 100%.
+
 ## 📅 PHIÊN LÀM VIỆC NGÀY 2026-10-21
 
 ### 🔹 Phiên 19 (09:40 - 09:50) | Cưỡng Chế Xóa Cache Trình Duyệt, Bổ Sung Fallback An Toàn & Đổi Query Version v=20261021_10

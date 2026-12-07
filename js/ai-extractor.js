@@ -13,8 +13,19 @@ const GEMINI_CONFIG_KEYS = {
 const AVAILABLE_GEMINI_MODELS = [
     { id: "gemini-3.5-flash", name: "Gemini 3.5 Flash (Khuyên dùng - Chuẩn Xác & Chi Tiết Nhất)", default: true },
     { id: "gemini-3.5-flash-lite", name: "Gemini 3.5 Flash-Lite (Siêu Tốc 1.2s - Ổn Định Tuyệt Đối)" },
+    { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash (Ổn Định - Miễn Phí Chuẩn)" },
+    { id: "gemini-2.5-flash-lite", name: "Gemini 2.5 Flash-Lite (Siêu Nhanh - Dự Phòng)" },
     { id: "gemini-3.1-flash-lite", name: "Gemini 3.1 Flash-Lite (Phản Hồi Nhanh)" },
     { id: "gemini-3.6-flash", name: "Gemini 3.6 Flash (Dự Phòng)" }
+];
+
+const PREFERRED_MODEL_PIPELINE = [
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3.6-flash"
 ];
 
 const GeminiExtractorService = {
@@ -127,30 +138,121 @@ const GeminiExtractorService = {
 
     // Chuẩn hóa Model ID sang các mô hình hoạt động ổn định và nhanh nhất của Google AI Studio
     normalizeModelId(modelId, availableModels = []) {
-        if (!modelId) return "gemini-3.5-flash";
-        let m = modelId.trim().toLowerCase();
+        if (!modelId) return GEMINI_CONFIG_KEYS.DEFAULT_MODEL;
+        const m = modelId.trim().toLowerCase().replace(/^models\//, "");
 
-        // Tự động chuyển đổi các model đang bị treo/chậm hoặc lỗi thời sang gemini-3.5-flash
-        if (m.includes("3.8") || m.includes("3.7") || m.includes("latest") || m.includes("2.0") || m.includes("1.5") || m.includes("2.5")) {
-            return "gemini-3.5-flash";
-        }
-        
-        // Nếu có danh sách live models từ Google API
+        const isExcluded = (name) =>
+            name.includes("1.5") || name.includes("2.0") || name.includes("tts") ||
+            name.includes("robotics") || name.includes("image") || name.includes("embedding") ||
+            name.includes("aqa") || name.includes("imagen") || name.includes("veo");
+
+        // Nếu có danh sách live models từ Google API (ModelService.ListModels)
         if (Array.isArray(availableModels) && availableModels.length > 0) {
-            const activeModels = availableModels.filter(x => !x.includes("2.0") && !x.includes("1.5") && !x.includes("2.5") && !x.includes("tts") && !x.includes("robotics") && !x.includes("image") && !x.includes("3.8") && !x.includes("3.7") && !x.includes("latest"));
+            const activeModels = availableModels.filter(x => !isExcluded(x.toLowerCase()));
             if (activeModels.includes(m)) return m;
-            for (const pref of ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash"]) {
+            for (const pref of PREFERRED_MODEL_PIPELINE) {
                 if (activeModels.includes(pref)) return pref;
             }
-            return "gemini-3.5-flash";
+            const anyFlash = activeModels.find(x => x.includes("flash"));
+            if (anyFlash) return anyFlash;
+            if (activeModels.length > 0) return activeModels[0];
         }
 
-        // Mapping model ID tin cậy
+        // Mapping model ID tin cậy khi chưa có danh sách live
         if (m.includes("3.5") && m.includes("lite")) return "gemini-3.5-flash-lite";
         if (m.includes("3.5")) return "gemini-3.5-flash";
+        if (m.includes("2.5") && m.includes("lite")) return "gemini-2.5-flash-lite";
+        if (m.includes("2.5")) return "gemini-2.5-flash";
         if (m.includes("3.1")) return "gemini-3.1-flash-lite";
         if (m.includes("3.6")) return "gemini-3.6-flash";
-        return "gemini-3.5-flash";
+        return GEMINI_CONFIG_KEYS.DEFAULT_MODEL;
+    },
+
+    // Xây dựng danh sách model ứng viên theo thứ tự ưu tiên + model flash sống từ Google API
+    buildCandidateModels(preferredModel, liveModels = []) {
+        const isExcluded = (name) =>
+            name.includes("1.5") || name.includes("2.0") || name.includes("tts") ||
+            name.includes("robotics") || name.includes("image") || name.includes("embedding") ||
+            name.includes("aqa") || name.includes("imagen") || name.includes("veo");
+
+        const basePipeline = [preferredModel, ...PREFERRED_MODEL_PIPELINE].filter(Boolean);
+        let candidates = [];
+
+        if (Array.isArray(liveModels) && liveModels.length > 0) {
+            const activeLive = liveModels.filter(x => !isExcluded(x.toLowerCase()));
+            candidates = basePipeline.filter(m => activeLive.includes(m));
+            // Bổ sung thêm các model flash đang hoạt động khác của key (nếu Google cập nhật tên mới)
+            const extraFlash = activeLive.filter(m => m.includes("flash") && !candidates.includes(m));
+            candidates = [...candidates, ...extraFlash];
+        }
+
+        if (candidates.length === 0) {
+            candidates = basePipeline;
+        }
+        return [...new Set(candidates)].slice(0, 5);
+    },
+
+    // Phân loại lỗi từ Google Gemini API để dừng sớm lỗi xác thực/Service Account hoặc failover nhanh
+    classifyApiError(status, errMsg = "") {
+        const msg = String(errMsg || "");
+        const lower = msg.toLowerCase();
+
+        // 1. Lỗi Service Account gắn với khóa AQ.Ab8... bị xóa/tắt
+        if (lower.includes("bound service account") || lower.includes("service account bound to the api key")) {
+            const err = new Error(
+                "Khóa API chuẩn mới (AQ...) đang gắn với Service Account đã bị xóa hoặc vô hiệu hóa trên Google Cloud.\n\n" +
+                "Cách khắc phục:\n" +
+                "1. Vào Google AI Studio (aistudio.google.com/app/apikey) tạo một khóa API miễn phí mới.\n" +
+                "2. Dán khóa mới vào mục '⚙️ Cài đặt hệ thống -> Cấu hình Trí tuệ nhân tạo'.\n" +
+                "⚠️ Lưu ý: Không đăng/commit khóa API lên GitHub công khai vì Google sẽ tự động vô hiệu hóa khóa ngay lập tức."
+            );
+            err.isFatalAuth = true;
+            return err;
+        }
+
+        // 2. Lỗi khóa API không hợp lệ / chưa cấp quyền
+        if (
+            status === 401 || status === 403 ||
+            lower.includes("api_key_invalid") || lower.includes("api key not valid") ||
+            lower.includes("unauthenticated") ||
+            (status === 400 && lower.includes("api key"))
+        ) {
+            const err = new Error(
+                `Khóa Google Gemini API Key không hợp lệ hoặc chưa được cấp quyền (Chi tiết: "${msg}"). Vui lòng kiểm tra lại khóa trong phần Cài đặt hệ thống.`
+            );
+            err.isFatalAuth = true;
+            return err;
+        }
+
+        // 3. Lỗi model không tồn tại / không hỗ trợ
+        if (status === 404 || lower.includes("not found for api version") || lower.includes("not supported for generatecontent")) {
+            const err = new Error(msg);
+            err.isModelUnsupported = true;
+            return err;
+        }
+
+        // 4. Quá tải / hết hạn mức RPM-RPD tạm thời -> chuyển nhanh sang model khác
+        if (
+            status === 429 || status === 503 || status >= 500 ||
+            lower.includes("high demand") || lower.includes("overloaded") ||
+            lower.includes("spikes in demand") || lower.includes("temporarily") ||
+            lower.includes("resource_exhausted") || lower.includes("quota")
+        ) {
+            const err = new Error(msg);
+            err.isOverloaded = true;
+            err.isQuota = status === 429 || lower.includes("resource_exhausted") || lower.includes("quota");
+            return err;
+        }
+
+        return new Error(msg || `Lỗi HTTP ${status}`);
+    },
+
+    // Tạo headers chuẩn cho cả khóa AQ.Ab8... (Authorization Key) và AIzaSy...
+    buildAuthHeaders(apiKey) {
+        return {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey
+        };
     },
 
     // Lấy danh sách các mô hình thực tế mà Google API Key này có quyền gọi (ModelService.ListModels)
@@ -158,13 +260,11 @@ const GeminiExtractorService = {
         const key = (apiKey || this.getApiKey()).trim().replace(/^["']|["']$/g, "").trim();
         if (!key) return [];
         try {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`;
+            // Truyền khóa qua header x-goog-api-key chuẩn cho cả AQ.Ab8... và AIzaSy...
+            const url = "https://generativelanguage.googleapis.com/v1beta/models";
             const res = await this.fetchWithTimeout(url, {
                 method: "GET",
-                headers: {
-                    "Content-Type": "application/json",
-                    "x-goog-api-key": key
-                }
+                headers: this.buildAuthHeaders(key)
             }, 6000);
             if (res.ok) {
                 const data = await res.json();
@@ -219,25 +319,11 @@ const GeminiExtractorService = {
         // Tự động truy vấn danh sách model thực từ Google API (ModelService.ListModels)
         const liveModels = await this.getSupportedModels(key);
         const userModel = this.normalizeModelId(model || this.getModel(), liveModels);
-
-        const priorityPipeline = [
-            userModel || "gemini-3.5-flash",
-            "gemini-3.5-flash",
-            "gemini-3.5-flash-lite",
-            "gemini-3.1-flash-lite"
-        ];
-        let candidateModels = [];
-        if (liveModels.length > 0) {
-            candidateModels = priorityPipeline.filter(m => liveModels.includes(m));
-        }
-        if (candidateModels.length === 0) {
-            candidateModels = priorityPipeline;
-        }
-        const uniqueModels = [...new Set(candidateModels.filter(Boolean))].slice(0, 3);
+        const uniqueModels = this.buildCandidateModels(userModel, liveModels).slice(0, 4);
         let lastError = null;
 
         for (const m of uniqueModels) {
-            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(key)}`;
+            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
             const payload = {
                 contents: [
                     {
@@ -254,12 +340,9 @@ const GeminiExtractorService = {
             try {
                 const res = await this.fetchWithTimeout(endpoint, {
                     method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        "x-goog-api-key": key
-                    },
+                    headers: this.buildAuthHeaders(key),
                     body: JSON.stringify(payload)
-                }, 7000);
+                }, 8000);
 
                 if (res.ok) {
                     return true;
@@ -267,16 +350,16 @@ const GeminiExtractorService = {
 
                 const errData = await res.json().catch(() => ({}));
                 const errMsg = errData.error?.message || `Lỗi HTTP ${res.status}: ${res.statusText}`;
+                const classified = this.classifyApiError(res.status, errMsg);
 
-                if (res.status === 403 || (res.status === 400 && errMsg.includes("API key")) || errMsg.includes("API key not valid") || errMsg.includes("API_KEY_INVALID")) {
-                    throw new Error("Khóa Google Gemini API Key không chính xác hoặc chưa được cấp quyền. Vui lòng kiểm tra lại khóa (chuẩn mới AQ.Ab8... hoặc AIzaSy...)!");
+                if (classified.isFatalAuth) {
+                    throw classified;
                 }
 
-                lastError = new Error(errMsg);
-                // Nếu 503 / 404 / 429, chuyển nhanh sang candidate kế tiếp
+                lastError = classified;
                 continue;
             } catch (e) {
-                if (e.message && (e.message.includes("không chính xác") || e.message.includes("chưa được cấp quyền"))) throw e;
+                if (e.isFatalAuth) throw e;
                 lastError = e;
                 continue;
             }
@@ -494,17 +577,14 @@ Trả về duy nhất 1 JSON object có định dạng:
         try {
             let key = (apiKey || this.getApiKey() || "").trim();
         key = key.replace(/^["']|["']$/g, "").trim();
-        if (!key) {
-            throw new Error("Chưa cấu hình Gemini API Key! Vui lòng nhập API Key (chuẩn mới AQ.Ab8... hoặc AIzaSy...) để tiếp tục.");
-        }
-        this.saveApiKey(key);
 
-        const rawModelId = model || this.getModel() || "gemini-3.5-flash";
+        const rawModelId = model || this.getModel() || GEMINI_CONFIG_KEYS.DEFAULT_MODEL;
 
         if (onProgress) onProgress("Đang chuẩn bị nội dung tài liệu...", 20);
 
         const contents = [];
         const systemPrompt = this.getSystemPrompt(targetWeek, targetYear);
+        let plainTextSource = "";
 
         if (file) {
             const fileName = file.name.toLowerCase();
@@ -518,6 +598,7 @@ Trả về duy nhất 1 JSON object có định dạng:
             if (fileName.endsWith('.docx')) {
                 if (onProgress) onProgress("Đang trích xuất văn bản từ tệp Word (.docx)...", 35);
                 const docText = await this.extractTextFromDocx(file);
+                plainTextSource = docText;
                 contents.push({
                     role: "user",
                     parts: [
@@ -566,6 +647,7 @@ Trả về duy nhất 1 JSON object có định dạng:
             else {
                 if (onProgress) onProgress("Đang đọc tệp văn bản...", 35);
                 const textContent = await file.text();
+                plainTextSource = textContent;
                 contents.push({
                     role: "user",
                     parts: [
@@ -576,16 +658,38 @@ Trả về duy nhất 1 JSON object có định dạng:
             }
         } else if (rawText && rawText.trim()) {
             if (onProgress) onProgress("Đang xử lý văn bản dán trực tiếp...", 35);
+            plainTextSource = rawText.trim();
             contents.push({
                 role: "user",
                 parts: [
                     { text: systemPrompt },
-                    { text: `DƯỚI ĐÂY LÀ VĂN BẢN LỊCH CÔNG TÁC DO NGƯỜI DÙNG DÁN TRỰC TIẾP:\n\n${rawText.trim()}` }
+                    { text: `DƯỚI ĐÂY LÀ VĂN BẢN LỊCH CÔNG TÁC DO NGƯỜI DÙNG DÁN TRỰC TIẾP:\n\n${plainTextSource}` }
                 ]
             });
         } else {
             throw new Error("Vui lòng tải lên một tệp (PDF, Word, Ảnh scan) hoặc dán văn bản lịch công tác!");
         }
+
+        if (!key) {
+            // Nếu không có API Key nhưng có văn bản (.docx / text), thử bóc tách cục bộ miễn phí
+            if (plainTextSource) {
+                const localItems = this.localExtractFromTableText(plainTextSource, targetWeek, targetYear);
+                if (localItems.length > 0) {
+                    if (onProgress) onProgress("Hoàn tất bóc tách cục bộ (không cần API Key)!", 100);
+                    return {
+                        detectedWeek: targetWeek || null,
+                        detectedYear: targetYear || 2026,
+                        detectedTitle: `Lịch công tác tuần ${targetWeek || ''} năm ${targetYear || 2026}`,
+                        items: localItems,
+                        rawCount: localItems.length,
+                        modelUsed: "local-parser (Miễn phí 100%)",
+                        usedLocalFallback: true
+                    };
+                }
+            }
+            throw new Error("Chưa cấu hình Gemini API Key! Vui lòng nhập API Key (chuẩn mới AQ.Ab8... hoặc AIzaSy...) để tiếp tục.");
+        }
+        this.saveApiKey(key);
 
         if (onProgress) onProgress("Đang kiểm tra và chọn mô hình AI tối ưu nhất...", 50);
 
@@ -601,23 +705,7 @@ Trả về duy nhất 1 JSON object có định dạng:
             /\.(jpg|jpeg|png|webp|bmp)$/i.test(file.name)
         );
 
-        // Pipeline mô hình ưu tiên: Mô hình chọn -> gemini-3.5-flash -> gemini-3.5-flash-lite (siêu tốc 1.2s) -> gemini-3.1-flash-lite -> gemini-3.6-flash
-        const priorityPipeline = [
-            userModel || "gemini-3.5-flash",
-            "gemini-3.5-flash",
-            "gemini-3.5-flash-lite",
-            "gemini-3.1-flash-lite",
-            "gemini-3.6-flash"
-        ];
-
-        let candidateModels = [];
-        if (liveModels.length > 0) {
-            candidateModels = priorityPipeline.filter(m => liveModels.includes(m));
-        }
-        if (candidateModels.length === 0) {
-            candidateModels = priorityPipeline;
-        }
-        const uniqueModels = [...new Set(candidateModels.filter(Boolean))].slice(0, 4);
+        const uniqueModels = this.buildCandidateModels(userModel, liveModels);
 
         // Timeout theo loại tài liệu: Tệp nhị phân (PDF/ảnh) chờ tối đa 60s, văn bản chờ tối đa 40s
         const requestTimeoutMs = isBinaryFile ? 60000 : 40000;
@@ -636,15 +724,14 @@ Trả về duy nhất 1 JSON object có định dạng:
             }
 
             const currentModel = uniqueModels[i];
-            const currentEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent?key=${encodeURIComponent(key)}`;
+            const currentEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent`;
 
             if (i > 0 && onProgress) {
                 const modelLabel = currentModel.includes("lite") ? `${currentModel} (siêu tốc)` : currentModel;
-                onProgress(`Đang chuyển sang mô hình dự phòng: ${modelLabel}...`, 70 + i * 6);
+                onProgress(`Đang chuyển sang mô hình dự phòng: ${modelLabel}...`, 70 + Math.min(i, 4) * 5);
             }
 
             let modelSucceeded = false;
-            // Mỗi mô hình tối đa 1 lần nếu 503, tối đa 2 lần nếu lỗi mạng nhẹ
             const maxAttempts = 2;
 
             for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -698,10 +785,7 @@ Trả về duy nhất 1 JSON object có định dạng:
                     // Gọi fetch với Timeout phù hợp cho tài liệu (60s PDF/ảnh, 40s văn bản)
                     let res = await this.fetchWithTimeout(currentEndpoint, {
                         method: "POST",
-                        headers: {
-                            "Content-Type": "application/json",
-                            "x-goog-api-key": key
-                        },
+                        headers: this.buildAuthHeaders(key),
                         body: JSON.stringify(requestBody)
                     }, requestTimeoutMs);
 
@@ -710,10 +794,7 @@ Trả về duy nhất 1 JSON object có định dạng:
                         delete requestBody.generationConfig.responseSchema;
                         res = await this.fetchWithTimeout(currentEndpoint, {
                             method: "POST",
-                            headers: {
-                                "Content-Type": "application/json",
-                                "x-goog-api-key": key
-                            },
+                            headers: this.buildAuthHeaders(key),
                             body: JSON.stringify(requestBody)
                         }, requestTimeoutMs);
                     }
@@ -728,60 +809,59 @@ Trả về duy nhất 1 JSON object có định dạng:
                             modelSucceeded = true;
                             break;
                         }
+                        lastError = new Error(`Mô hình ${currentModel} trả về phản hồi rỗng.`);
+                        break;
                     }
 
                     const errData = await res.json().catch(() => ({}));
                     const errMsg = errData.error?.message || `Lỗi HTTP ${res.status}: ${res.statusText}`;
+                    const classified = this.classifyApiError(res.status, errMsg);
 
-                    // Lỗi API Key không hợp lệ -> dừng toàn bộ ngay lập tức
-                    if (res.status === 403 || (res.status === 400 && (errMsg.includes("API_KEY_INVALID") || errMsg.includes("API key not valid")))) {
-                        throw new Error(`Khóa Google Gemini API Key hiện tại không hợp lệ hoặc chưa được cấp quyền (Chi tiết: "${errMsg}"). Vui lòng kiểm tra lại khóa trong cấu hình.`);
+                    // Lỗi API Key / Service Account bị vô hiệu hóa -> dừng ngay vòng lặp model
+                    if (classified.isFatalAuth) {
+                        throw classified;
                     }
 
                     // Lỗi 404 (mô hình không tồn tại) -> Bỏ qua ngay sang model kế tiếp
-                    if (res.status === 404 || errMsg.includes("not found for API version") || errMsg.includes("not supported for generateContent")) {
+                    if (classified.isModelUnsupported) {
                         console.warn(`Mô hình ${currentModel} không hỗ trợ (404), chuyển ngay sang mô hình kế tiếp...`);
-                        lastError = new Error(errMsg);
+                        lastError = classified;
                         break;
                     }
 
-                    // Quá tải / bận máy chủ (503 / 429 / 500 / high demand)
-                    const isOverloaded = res.status === 503 || res.status === 429 || res.status >= 500 ||
-                        errMsg.includes("high demand") || errMsg.includes("overloaded") || errMsg.includes("spikes in demand") || errMsg.includes("temporarily");
-
-                    if (isOverloaded) {
-                        lastError = new Error(errMsg);
-                        console.warn(`Mô hình ${currentModel} quá tải (503 / high demand). Chuyển ngay lập tức sang mô hình dự phòng tiếp theo...`);
+                    // Quá tải / hết hạn mức tạm thời (503 / 429 / 500 / high demand)
+                    if (classified.isOverloaded) {
+                        lastError = classified;
+                        console.warn(`Mô hình ${currentModel} quá tải/hết hạn mức tạm thời. Chuyển ngay sang mô hình dự phòng tiếp theo...`);
                         if (i < uniqueModels.length - 1 && onProgress) {
                             const nextModel = uniqueModels[i + 1];
                             const nextLabel = nextModel.includes("lite") ? `${nextModel} (siêu tốc 1.2s)` : nextModel;
-                            onProgress(`Mô hình ${currentModel} đang bận cao điểm, tự động chuyển sang ${nextLabel}...`, 72 + i * 6);
+                            onProgress(`Mô hình ${currentModel} đang bận/hết lượt, tự động chuyển sang ${nextLabel}...`, 72 + Math.min(i, 4) * 5);
                         }
                         break;
                     }
 
-                    lastError = new Error(errMsg);
+                    lastError = classified;
                     break;
                 } catch (err) {
                     if (err.isAborted) throw err;
-                    if (err.message && (err.message.includes("không chính xác") || err.message.includes("chưa được cấp quyền"))) throw err;
+                    if (err.isFatalAuth) throw err;
 
                     console.warn(`Lỗi khi gọi mô hình ${currentModel} (Lần ${attempt}/${maxAttempts}):`, err.message);
                     lastError = err;
 
                     if (err.isTimeout) {
-                        // Request timeout: chuyển ngay sang model kế tiếp
                         console.warn(`Mô hình ${currentModel} phản hồi quá thời gian chờ. Chuyển ngay sang mô hình kế tiếp...`);
                         if (i < uniqueModels.length - 1 && onProgress) {
                             const nextModel = uniqueModels[i + 1];
                             const nextLabel = nextModel.includes("lite") ? `${nextModel} (siêu tốc 1.2s)` : nextModel;
-                            onProgress(`Mô hình ${currentModel} phản hồi chậm, tự động chuyển sang ${nextLabel}...`, 72 + i * 6);
+                            onProgress(`Mô hình ${currentModel} phản hồi chậm, tự động chuyển sang ${nextLabel}...`, 72 + Math.min(i, 4) * 5);
                         }
                         break;
                     }
 
                     if (attempt < maxAttempts) {
-                        await this.sleep(1000);
+                        await this.sleep(800);
                         continue;
                     }
                     break;
@@ -794,13 +874,30 @@ Trả về duy nhất 1 JSON object có định dạng:
         }
 
         if (!rawJsonText) {
+            // Dự phòng tầng cuối: Nếu có văn bản (.docx / text), tự động chạy bộ bóc tách cục bộ miễn phí 100%
+            if (plainTextSource) {
+                const localItems = this.localExtractFromTableText(plainTextSource, targetWeek, targetYear);
+                if (localItems.length > 0) {
+                    if (onProgress) onProgress("Đã chuyển sang chế độ bóc tách cục bộ dự phòng (100% miễn phí)!", 100);
+                    return {
+                        detectedWeek: targetWeek || null,
+                        detectedYear: targetYear || 2026,
+                        detectedTitle: `Lịch công tác tuần ${targetWeek || ''} năm ${targetYear || 2026}`,
+                        items: localItems,
+                        rawCount: localItems.length,
+                        modelUsed: "local-parser (Dự phòng cục bộ)",
+                        usedLocalFallback: true
+                    };
+                }
+            }
+
             let msg = lastError ? lastError.message : "Gemini AI không trả về dữ liệu phù hợp.";
             if (msg.includes("high demand") || msg.includes("overloaded") || msg.includes("503")) {
-                msg = "Hệ thống máy chủ Google AI đang trong thời điểm quá tải lưu lượng tạm thời. Vui lòng chọn mô hình 'Gemini 3.5 Flash-Lite' (siêu tốc 1.2s - ổn định tuyệt đối) trong danh sách mô hình hoặc dán trực tiếp văn bản.";
+                msg = "Hệ thống máy chủ Google AI đang quá tải lưu lượng tạm thời. Vui lòng thử lại với mô hình 'Gemini 3.5 Flash-Lite' hoặc 'Gemini 2.5 Flash' trong danh sách mô hình, hoặc dán trực tiếp văn bản.";
             } else if (msg.includes("Timeout") || msg.includes("timeout")) {
-                msg = "Thời gian phản hồi từ Google AI vượt quá giới hạn chờ (Timeout). Vui lòng thử lại với mô hình 'Gemini 3.5 Flash-Lite' (phản hồi siêu tốc trong 1.2s) hoặc chọn dán văn bản trực tiếp.";
+                msg = "Thời gian phản hồi từ Google AI vượt quá giới hạn chờ (Timeout). Vui lòng thử lại với mô hình 'Gemini 3.5 Flash-Lite' hoặc chọn tệp Word (.docx) / dán văn bản trực tiếp.";
             } else if (msg.includes("quota") || msg.includes("RESOURCE_EXHAUSTED")) {
-                msg = "Khóa API đã hết hạn mức sử dụng (Quota Exceeded). Vui lòng thử lại sau 1 phút hoặc lấy khóa mới tại Google AI Studio.";
+                msg = "Khóa API đã hết hạn mức sử dụng tạm thời (Quota Exceeded). Vui lòng thử lại sau 1 phút hoặc chuyển sang mô hình dự phòng khác trong danh sách.";
             }
             throw new Error(msg);
         }
@@ -947,6 +1044,106 @@ Trả về duy nhất 1 JSON object có định dạng:
         }
 
         return items;
+    },
+
+    // Bộ bóc tách cục bộ miễn phí 100% (Rule-based Fallback khi không có API hoặc mất mạng)
+    localExtractFromTableText(plainText, targetWeek, targetYear) {
+        if (!plainText || !plainText.trim()) return [];
+
+        const lines = plainText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const dayPatterns = [
+            { regex: /\b(thứ\s*hai|thứ\s*2)\b/i, name: "Thứ Hai" },
+            { regex: /\b(thứ\s*ba|thứ\s*3)\b/i, name: "Thứ Ba" },
+            { regex: /\b(thứ\s*tư|thứ\s*4)\b/i, name: "Thứ Tư" },
+            { regex: /\b(thứ\s*năm|thứ\s*5)\b/i, name: "Thứ Năm" },
+            { regex: /\b(thứ\s*sáu|thứ\s*6)\b/i, name: "Thứ Sáu" },
+            { regex: /\b(thứ\s*bảy|thứ\s*7)\b/i, name: "Thứ Bảy" },
+            { regex: /\b(chủ\s*nhật|cn)\b/i, name: "Chủ Nhật" }
+        ];
+
+        const inferBloc = (text) => {
+            const t = text.toLowerCase();
+            if (t.includes("đảng ủy") || t.includes("ban thường vụ") || t.includes("bí thư") || t.includes("chi bộ")) return "Đảng ủy";
+            if (t.includes("hđnd") || t.includes("hội đồng nhân dân")) return "HĐND";
+            if (t.includes("mttq") || t.includes("mặt trận") || t.includes("đoàn thanh niên") || t.includes("hội phụ nữ") || t.includes("cựu chiến binh") || t.includes("nông dân")) return "MTTQ";
+            if (t.includes("ubnd") || t.includes("chủ tịch") || t.includes("phó chủ tịch") || t.includes("tiếp công dân")) return "UBND";
+            return "UBND";
+        };
+
+        const rawItems = [];
+        let currentDay = "Thứ Hai";
+        let currentDate = "";
+
+        for (const line of lines) {
+            if (line.startsWith("===")) continue;
+            // Bỏ qua dòng tiêu đề cột
+            if (/^(thứ\s*\/\s*ngày|ngày\s*tháng|stt\s*\||thời\s*gian\s*\|)/i.test(line)) continue;
+
+            for (const dp of dayPatterns) {
+                if (dp.regex.test(line)) {
+                    currentDay = dp.name;
+                    const dateMatch = line.match(/(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?/);
+                    if (dateMatch) {
+                        const d = dateMatch[1].padStart(2, "0");
+                        const m = dateMatch[2].padStart(2, "0");
+                        const y = dateMatch[3] ? (dateMatch[3].length === 2 ? `20${dateMatch[3]}` : dateMatch[3]) : String(targetYear || 2026);
+                        currentDate = `${y}-${m}-${d}`;
+                    }
+                    break;
+                }
+            }
+
+            const cols = line.includes("|")
+                ? line.split("|").map(c => c.trim()).filter(Boolean)
+                : line.split(/\t+|\s{3,}/).map(c => c.trim()).filter(Boolean);
+
+            const timeMatch = line.match(/\b(\d{1,2}[h:]\d{2})\b/i);
+            const sessionMatch = line.match(/\b(Sáng|Chiều|Tối)\b/i);
+            const hasTime = !!(timeMatch || sessionMatch);
+
+            if (!hasTime && cols.length < 2) continue;
+
+            // Lọc bỏ cột chỉ chứa Thứ/Ngày để lấy đúng cột nội dung, địa điểm, chủ trì...
+            const dataCols = cols.filter(c => {
+                const isDayOnly = dayPatterns.some(dp => dp.regex.test(c)) && c.length < 28;
+                const isSttOnly = /^\d{1,2}$/.test(c);
+                return !isDayOnly && !isSttOnly;
+            });
+
+            if (dataCols.length === 0) continue;
+
+            const timeStr = timeMatch
+                ? timeMatch[1].toLowerCase().replace(":", "h")
+                : (sessionMatch ? sessionMatch[1] : "08h00");
+
+            // Loại bỏ phần giờ nếu nó đứng riêng ở cột đầu
+            let remainingCols = [...dataCols];
+            if (remainingCols.length > 1 && /^((sáng|chiều|tối)\s*)?\d{1,2}[h:]\d{2}$/i.test(remainingCols[0])) {
+                remainingCols.shift();
+            }
+
+            const content = remainingCols[0] || "";
+            if (!content || content.length < 4) continue;
+
+            const location = remainingCols[1] || "Phòng họp UBND xã";
+            const leader = remainingCols[2] || "Lãnh đạo UBND xã";
+            const participants = remainingCols[3] || "Cán bộ, công chức liên quan";
+            const vehicleCol = remainingCols.find(c => /(lái\s*xe|tài\s*xế|\blx\b|xe\s*cơ\s*quan|xe\s*ubnd)/i.test(c));
+
+            rawItems.push({
+                dayOfWeek: currentDay,
+                date: currentDate,
+                time: timeStr,
+                bloc: inferBloc(line),
+                content: content,
+                location: location,
+                leader: leader,
+                participants: participants,
+                vehicle: vehicleCol || "Tự túc phương tiện"
+            });
+        }
+
+        return this.sanitizeExtractedItems(rawItems, targetWeek, targetYear);
     },
 
     // Làm sạch và chuẩn hóa danh sách các mục công tác

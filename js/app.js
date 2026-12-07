@@ -2458,7 +2458,9 @@ const App = {
             if (weekLabelEl) weekLabelEl.textContent = `Tuần ${targetWeek}/${targetYear}`;
 
             this.renderAIExtractedItemsTable();
-            const modelNotice = result.modelUsed && result.modelUsed !== selectedModel ? ` (qua ${result.modelUsed})` : '';
+            const modelNotice = result.usedLocalFallback
+                ? " (chế độ dự phòng cục bộ)"
+                : (result.modelUsed && result.modelUsed !== selectedModel ? ` (qua ${result.modelUsed})` : "");
             this.showToast(`Bóc tách thành công ${this.aiExtractedItems.length} mục công tác${modelNotice}!`, "success");
 
         } catch (err) {
@@ -2470,7 +2472,14 @@ const App = {
                 return;
             }
 
-            // TUYỆT ĐỐI KHÔNG tự tiện mở khung yêu cầu đổi API key khi lỗi bận máy chủ hoặc đường truyền
+            if (err.isFatalAuth) {
+                if (confirm("Thông báo xác thực API Key:\n\n" + err.message + "\n\nBạn có muốn mở ngay phần Cài đặt hệ thống để cập nhật API Key mới không?")) {
+                    this.openSettingsViewFromModal();
+                }
+                return;
+            }
+
+            // Không tự tiện mở khung yêu cầu đổi API key khi lỗi bận máy chủ hoặc đường truyền
             alert("Thông báo bóc tách AI:\n\n" + err.message);
         }
     },

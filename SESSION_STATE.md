@@ -1,6 +1,6 @@
 # TRẠNG THÁI PHIÊN LÀM VIỆC HIỆN TẠI (ACTIVE SESSION STATE)
 > **Tài liệu theo dõi trạng thái tác nghiệp thời gian thực**  
-> *Lần cập nhật cuối: 2026-10-21 09:30 (Giờ Việt Nam - UTC+7)*  
+> *Lần cập nhật cuối: 2026-12-07 09:55 (Giờ Việt Nam - UTC+7)*  
 > *Dành cho việc khôi phục ngữ cảnh tức thì khi khởi động lại hệ thống hoặc mở phiên mới.*
 
 ---
@@ -102,6 +102,11 @@
    - **Đặc trị Chrome Autofill:** Bổ sung `readonly onfocus="this.removeAttribute('readonly');"` và `autocomplete="new-password"` cho thẻ `searchInput` trên cả `index.html` và `guest.html`. Chrome hoàn toàn không thể tự ý autofill tài khoản `hanhlehong` vào ô tìm kiếm làm ẩn bảng lịch.
    - **Render trọn vẹn 7 ngày trong tuần kể cả khi tuần chưa có lịch:** Loại bỏ lệnh `return;` sớm trong `renderScheduleTable()`. Bảng lịch luôn vẽ đầy đủ 7 ngày từ Thứ Hai đến Chủ Nhật, tính đúng ngày tháng và tô màu vàng rực rỡ cho Thứ Tư (21/10) hôm nay kèm huy hiệu `HÔM NAY`.
    - **Tăng cache-buster:** Đổi query version lên `?v=20261021_09` trên toàn bộ hệ thống.
+16. [x] **Nâng cấp tối ưu tính năng Bóc tách lịch AI miễn phí (`js/ai-extractor.js`, `js/app.js`, `index.html`):**
+   - **Tối ưu chuẩn Authorization Key `AQ.Ab8...`:** Truyền khóa qua HTTP header `x-goog-api-key` (loại bỏ truyền trùng trên URL query string), phù hợp chuẩn Google AI Studio mới.
+   - **Khám phá model sống động (`buildCandidateModels` & `normalizeModelId`):** Mở rộng danh sách dự phòng sang `gemini-2.5-flash` và `gemini-2.5-flash-lite` bên cạnh `3.5`/`3.1`/`3.6`, đồng thời tự động lấy các model `flash` đang hoạt động từ `ListModels`.
+   - **Phân loại lỗi thông minh (`classifyApiError`):** Dừng sớm ngay khi gặp lỗi `bound service account is deleted or disabled` hoặc `API_KEY_INVALID` và hỗ trợ chuyển nhanh sang Cài đặt để nhập khóa mới.
+   - **Dự phòng cục bộ miễn phí 100% (`localExtractFromTableText`):** Tự động phân tích cấu trúc bảng biểu từ tệp `.docx` hoặc văn bản dán trực tiếp khi AI quá tải/hết hạn mức hoặc chưa có API Key.
 
 ---
 
