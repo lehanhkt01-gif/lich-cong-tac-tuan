@@ -650,6 +650,7 @@ body.desktop-preview-mode .device-screen {
 .meta-leader-wrap {
     color: var(--text-secondary);
     font-size: 12.5px;
+    flex-basis: 100%;
 }
 
 .meta-leader-wrap strong {

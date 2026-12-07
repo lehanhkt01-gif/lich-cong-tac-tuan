@@ -433,13 +433,13 @@ const MobileApp = {
 
                     html += `
                         <div class="schedule-card-item" onclick="MobileApp.openDetailModal('${item.id}')">
-                            <!-- Dòng 1: Thời gian | Chủ trì -->
+                            <!-- Dòng 1: Thời gian & Khối công tác + Chủ trì -->
                             <div class="item-meta-row">
                                 <span class="meta-time-wrap">
                                     <span class="meta-time-icon">🕒</span>
                                     ${sessionPrefix}
                                 </span>
-                                <span class="meta-divider">|</span>
+                                <span class="bloc-tag ${blocClass}">${item.bloc || 'UBND'}</span>
                                 <span class="meta-leader-wrap">
                                     Chủ trì: <strong>${leaderClean}</strong>
                                 </span>
@@ -456,15 +456,13 @@ const MobileApp = {
                                 <span class="location-text"><strong>Địa điểm:</strong> ${this.escapeHTML(item.location || 'Tại cơ quan')}</span>
                             </div>
 
-                            <!-- Thông tin bổ sung & Giấy mời đính kèm -->
-                            <div class="item-extras-row">
-                                <span class="bloc-tag ${blocClass}">${item.bloc || 'UBND'}</span>
-                                ${item.attachment ? `
+                            ${item.attachment ? `
+                                <div class="item-extras-row">
                                     <span class="attachment-chip" onclick="event.stopPropagation(); MobileApp.previewAttachment('${this.escapeHTML(item.attachment.name || '')}', '${item.id}')">
                                         📄 ${this.escapeHTML(item.attachment.badge || 'Giấy mời PDF')}
                                     </span>
-                                ` : ''}
-                            </div>
+                                </div>
+                            ` : ''}
                         </div>
                     `;
                 });
